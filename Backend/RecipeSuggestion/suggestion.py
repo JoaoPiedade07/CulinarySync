@@ -25,9 +25,10 @@ def match_score(user_ingredients, recipe_ingredients):
     Devolve (num_matches, percentagem_da_receita_coberta).
     """
     recipe_ingredients_lower = [ri.lower() for ri in recipe_ingredients]
+    user_ingredients_lower = [ui.lower() for ui in user_ingredients]
 
     matches = 0
-    for user_ing in user_ingredients:
+    for user_ing in user_ingredients_lower:
         if any(user_ing in ri for ri in recipe_ingredients_lower):
             matches += 1
 
