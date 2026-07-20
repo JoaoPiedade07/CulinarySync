@@ -1,15 +1,17 @@
 import Foundation
 
-struct Recipe: Codable {
+struct Recipe: Codable, Identifiable {
     let id: Int
     let name: String
     let matches: Int
     let coverage: Double
     let ingredientsList: [String]
+    let imageUrl: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, matches, coverage
         case ingredientsList = "ingredients_list"
+        case imageUrl = "image_url"
     }
 }
 

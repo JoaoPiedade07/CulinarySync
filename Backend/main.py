@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from RecipeSuggestion.suggestion import load_recipes, recommend_recipes
+from RecipeSuggestion.image_service import get_recipe_image
+import asyncio
 
 app = FastAPI(title="CulinarySync API")
 
@@ -23,9 +25,18 @@ class RecommendRequest(BaseModel):
 
 
 @app.post("/recommend")
-def recommend(request: RecommendRequest):
+async def recommend(request: RecommendRequest):
     results = recommend_recipes(df, request.ingredients, top_n=request.top_n)
-    return results.to_dict(orient="records")
+    records = results.to_dict(orient="records")
+
+    # Busca as imagens em paralelo (mais rápido que uma a uma)
+    images = await asyncio.gather(
+        *[get_recipe_image(r["name"]) for r in records]
+    )
+    for record, image_url in zip(records, images):
+        record["image_url"] = image_url
+    
+    return records
 
 
 @app.get("/health")

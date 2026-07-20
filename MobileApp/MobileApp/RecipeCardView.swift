@@ -17,6 +17,28 @@ struct RecipeCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let imageUrl = recipe.imageUrl, let url = URL(string: imageUrl) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    case .failure:
+                        Rectangle()
+                            .fill(Color(.tertiarySystemFill))
+                            .overlay(Image(systemName: "photo").foregroundColor(.secondary))
+                    case .empty:
+                        Rectangle()
+                            .fill(Color(.tertiarySystemFill))
+                            .overlay(ProgressView())
+                    @unknown default:
+                        EmptyView()
+                    }
+                }
+                .frame(height: 140)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
             HStack(alignment: .top) {
                 Text(recipe.name.capitalized)
                     .font(.headline)
@@ -57,14 +79,4 @@ struct RecipeCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 }
-
-#Preview {
-    RecipeCardView(recipe: Recipe(
-        id: 1,
-        name: "greek garlic chicken",
-        matches: 4,
-        coverage: 1.0,
-        ingredientsList: ["olive oil", "bottled lemon juice", "garlic powder", "chicken pieces"]
-    ))
-    .padding()
-}
+    
