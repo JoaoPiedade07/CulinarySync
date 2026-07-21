@@ -414,6 +414,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MobileApp/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Precisamos de acesso à câmara para identificares ingredientes por foto.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Precisamos de acesso às tuas fotos para identificares ingredientes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -447,6 +449,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MobileApp/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Precisamos de acesso à câmara para identificares ingredientes por foto.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Precisamos de acesso às tuas fotos para identificares ingredientes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

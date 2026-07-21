@@ -17,7 +17,7 @@ struct ContentView: View {
                     Label("Home", systemImage: "house.fill")
                 }
             
-            RecipeSearchView()
+            IngredientScanView()
                 .tabItem {
                     Label("Search", systemImage: "magnifyingglass")
                 }

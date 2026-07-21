@@ -1,11 +1,15 @@
 import torch
 import torch.nn as nn
 import torch.optim as optim
+import warnings
 
 from dataset import get_dataloaders
 from model import create_model, get_device
 
-EPOCHS = 10
+#Apenas para fases de train, ignorar some warnings
+warnings.filterwarnings("ignore", category=UserWarning, module="PIL")
+
+EPOCHS = 25
 LEARNING_RATE = 0.001
 
 def evaluate_test(model, test_loader, device):
@@ -37,6 +41,8 @@ def train():
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=LEARNING_RATE,
     )
+
+    scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=7, gamma=0.5)
 
     best_val_accuracy = 0.0
 
@@ -81,7 +87,10 @@ def train():
             torch.save(model.state_dict(), "best_ingredient_model.pt")
             print(f"  → Novo melhor modelo guardado (accuracy: {val_accuracy:.2%})")
 
+    scheduler.step()
+
     print(f"\nTreino concluído. Melhor accuracy de validação: {best_val_accuracy:.2%}")
+
 
     # Carrega o melhor modelo guardado (não o último, que pode ter piorado)
     model.load_state_dict(torch.load("best_ingredient_model.pt"))

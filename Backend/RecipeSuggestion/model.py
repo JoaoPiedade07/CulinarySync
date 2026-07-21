@@ -7,8 +7,8 @@ def create_model(num_classes: int) -> nn.Module:
     model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.DEFAULT)
 
     #Congela todas as camadas
-    for param in model.parameters():
-        param.requires_grad = False
+    for param in list(model.parameters())[-20:]:
+        param.requires_grad = True
 
     #Substitui o classificador final, por um novo
     #ajustando às classes de ingredientes

@@ -1,9 +1,12 @@
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from torchvision import transforms
 from pillow_heif import register_heif_opener
+import os
 
-from model import create_model, get_device
+from .model import create_model, get_device
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 register_heif_opener()
 
@@ -18,13 +21,20 @@ interference_transform = transforms.Compose([
 ])
 
 def load_class_names(path = 'class_names.txt'):
+    if path is None:
+        path = os.path.join(SCRIPT_DIR, "class_names.txt")
     with open(path, 'r') as f:
         return [line.strip() for line in f.readlines()]
     
 class IngredientClassifier:
-    def __init__(self, model_path = 'best_ingredient_model.pt', class_name_path = 'class_names.txt'):
+    def __init__(self, model_path = None, class_names_path = None):
+        if model_path is None:
+            model_path = os.path.join(SCRIPT_DIR, "best_ingredient_model.pt")
+        if class_names_path is None:
+            class_names_path = os.path.join(SCRIPT_DIR, "class_names.txt")
+
         self.device = get_device()
-        self.class_names = load_class_names(class_name_path)
+        self.class_names = load_class_names(class_names_path)
 
         self.model = create_model(len(self.class_names))
         self.model.load_state_dict(torch.load(model_path, map_location = self.device))
@@ -32,6 +42,7 @@ class IngredientClassifier:
         self.model.eval() # modo de avaliação
     
     def predict(self, image: Image.Image, top_k: int = 3):
+        image = ImageOps.exif_transpose(image)
         image = image.convert('RGB')
         input_tensor = interference_transform(image).unsqueeze(0).to(self.device)
 

@@ -18,6 +18,9 @@ train_transform = transforms.Compose([
     transforms.ColorJitter(brightness=0.2, contrast=0.2),
     transforms.ToTensor(),
     transforms.Normalize(imagenet_mean, imagenet_std),
+    transforms.RandomPerspective(distortion_scale=0.3, p=0.3),
+    transforms.RandomResizedCrop(224, scale=(0.7, 1.0)),
+    transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.5)),
 ])
 
 eval_transform = transforms.Compose([

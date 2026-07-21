@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from PIL import Image, ImageOps
+import io
+
 from RecipeSuggestion.suggestion import load_recipes, recommend_recipes
 from RecipeSuggestion.image_service import get_recipe_image
+from RecipeSuggestion.interference import IngredientClassifier
 import asyncio
 
 app = FastAPI(title="CulinarySync API")
@@ -18,6 +22,7 @@ app.add_middleware(
 # Carrega o dataset UMA VEZ ao arrancar o servidor (não a cada pedido)
 df = load_recipes()
 
+ingredient_classifier = IngredientClassifier()
 
 class RecommendRequest(BaseModel):
     ingredients: list[str]
@@ -38,6 +43,20 @@ async def recommend(request: RecommendRequest):
     
     return records
 
+@app.post("/identify-ingredient")
+async def identify_ingredient(file: UploadFile = File(...)):
+    image_bytes = await file.read()
+    image = Image.open(io.BytesIO(image_bytes))
+    image = ImageOps.exif_transpose(image)
+
+    predictions = ingredient_classifier.predict(image, top_k=3)
+
+    return {
+        "predictions": [
+            {"ingredient": name, "confidence": prob}
+            for name, prob in predictions
+        ]
+    }
 
 @app.get("/health")
 def health():
