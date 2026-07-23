@@ -1,13 +1,21 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from PIL import Image, ImageOps
+from pathlib import Path
 import io
+import uuid
+import os
 
 from RecipeSuggestion.suggestion import load_recipes, recommend_recipes
 from RecipeSuggestion.image_service import get_recipe_image
 from RecipeSuggestion.interference import IngredientClassifier
 import asyncio
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+CORRECTION_DIR = Path(SCRIPT_DIR) / 'data' / 'user_correction'
+CORRECTION_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="CulinarySync API")
 
@@ -57,6 +65,29 @@ async def identify_ingredient(file: UploadFile = File(...)):
             for name, prob in predictions
         ]
     }
+
+@app.post("/label-correction")
+async def label_correction(file: UploadFile = File(...), label: str = Form(...)):
+    label_clean = label.strip().lower()
+
+    #Só aceita labels que já existem  nas classes conhecidas (feature momentanea)
+    if label_clean not in ingredient_classifier.class_names:
+        return {"status": "error", "message": f"'{label_clean}' não é uma classe conhecida"}
+    
+    label_dir = CORRECTION_DIR / label_clean
+    label_dir.mkdir(parents=True, exist_ok=True)
+
+    image_byte = await file.read()
+    filename = f"{uuid.uuid4()}.jpg"
+
+    with open(label_dir / filename, "wb") as f:
+        f.write(image_byte)
+
+    return {"status": "saved", "label": label_clean, "filename": filename}
+
+@app.get("/known-ingredients")
+def known_ingredients():
+    return {"ingredients": ingredient_classifier.class_names}
 
 @app.get("/health")
 def health():
