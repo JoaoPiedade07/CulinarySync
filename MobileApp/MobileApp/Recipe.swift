@@ -26,7 +26,7 @@ struct RecommendRequest: Codable {
 }
 
 func fetchRecommendations(ingredients: [String]) async throws -> [Recipe] {
-    guard let url = URL(string: "http://YOUR_LOCAL_IP:8000/recommend") else {
+    guard let url = URL(string: "\(APIConfig.baseURL)/recommend") else {
         throw URLError(.badURL)
     }
 

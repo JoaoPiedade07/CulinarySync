@@ -15,7 +15,11 @@ func identifyIngredient(from image: UIImage) async throws -> [IngredientPredicti
     }
 
     let boundary = UUID().uuidString
-    var request = URLRequest(url: URL(string: "http://YOUR_LOCAL_IP:8000/identify-ingredient")!)
+    guard let url = URL(string: "\(APIConfig.baseURL)/identify-ingredient") else {
+        throw URLError(.badURL)
+    }
+
+    var request = URLRequest(url: url)
     request.httpMethod = "POST"
     request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 

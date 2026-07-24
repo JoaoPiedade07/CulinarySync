@@ -1,0 +1,6 @@
+// Copia este ficheiro para APIConfig.swift e substitui pelo IP do teu backend local.
+// Exemplo: cp APIConfig.swift.example APIConfig.swift
+
+enum APIConfig {
+    static let baseURL = "http://YOUR_LOCAL_IP:8000"
+}

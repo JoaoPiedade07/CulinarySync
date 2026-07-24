@@ -1,4 +1,105 @@
+# ==============================
+# macOS
+# ==============================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ==============================
+# Python
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Packaging / distribution
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Testing & linting caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ==============================
+# Environment & secrets
+# ==============================
 .env
-/Backend/__pycache__
-/Backend/RecipeSuggestion/__pycache__
-/Backend/data
+.env.*
+!.env.example
+
+# ==============================
+# Backend — dados & ML
+# ==============================
+
+# Dataset completo (~3 GB): CSVs, imagens de treino, correções de utilizador
+Backend/data/
+
+# Pesos do modelo (treinados localmente, ~9 MB cada)
+Backend/RecipeSuggestion/*.pt
+Backend/RecipeSuggestion/*.pth
+
+# Imagens de teste locais
+Backend/RecipeSuggestion/*.heic
+Backend/RecipeSuggestion/*.jpg
+Backend/RecipeSuggestion/*.jpeg
+Backend/RecipeSuggestion/*.png
+
+# Configuração local da app iOS (IP do backend)
+MobileApp/MobileApp/APIConfig.swift
+
+# ==============================
+# iOS / Xcode
+# ==============================
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Definições específicas do utilizador (não partilhar)
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+
+# Swift Package Manager
+.build/
+Packages/
+Package.resolved
+
+# CocoaPods / Carthage (caso venham a ser usados)
+Pods/
+Carthage/Build/
+
+# ==============================
+# IDE
+# ==============================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
