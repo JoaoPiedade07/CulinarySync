@@ -1,5 +1,15 @@
 import SwiftUI
 
+// MARK: - Paleta de cores do tema
+extension Color {
+    static let culinaryBackground = Color(red: 0.98, green: 0.97, blue: 0.94)
+    static let culinaryAccent = Color(red: 0.80, green: 0.42, blue: 0.25)      // terracota
+    static let culinarySecondaryAccent = Color(red: 0.42, green: 0.53, blue: 0.38) // sálvia
+    static let culinaryCard = Color.white
+    static let culinaryTextSecondary = Color(red: 0.55, green: 0.52, blue: 0.48)
+    static let culinaryTextPrimary = Color(red: 0.15, green: 0.13, blue: 0.11)
+}
+
 struct IngredientScanView: View {
     @State private var selectedImage: UIImage?
     @State private var showCamera = false
@@ -10,97 +20,39 @@ struct IngredientScanView: View {
 
     var body: some View {
         NavigationView {
-            ScrollView {
-                VStack(spacing: 20) {
-                    if let image = selectedImage {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: 300)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .padding(.horizontal)
-                    } else {
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(Color(.secondarySystemBackground))
-                            .frame(height: 300)
-                            .overlay(
-                                VStack(spacing: 8) {
-                                    Image(systemName: "camera.viewfinder")
-                                        .font(.system(size: 50))
-                                        .foregroundColor(.secondary)
-                                    Text("Tira uma foto do ingrediente")
-                                        .foregroundColor(.secondary)
-                                }
-                            )
-                            .padding(.horizontal)
-                    }
+            ZStack {
+                Color.culinaryBackground.ignoresSafeArea()
 
-                    HStack(spacing: 16) {
-                        Button {
-                            showCamera = true
-                        } label: {
-                            Label("Câmara", systemImage: "camera.fill")
-                                .frame(maxWidth: .infinity)
+                ScrollView {
+                    VStack(spacing: 28) {
+                        imagePreview
+
+                        captureButtons
+
+                        if selectedImage != nil {
+                            identifyButton
                         }
-                        .buttonStyle(.borderedProminent)
 
-                        Button {
-                            showPhotoLibrary = true
-                        } label: {
-                            Label("Galeria", systemImage: "photo.on.rectangle")
-                                .frame(maxWidth: .infinity)
+                        if let errorMessage {
+                            Text(errorMessage)
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal)
                         }
-                        .buttonStyle(.bordered)
-                    }
-                    .padding(.horizontal)
 
-                    if selectedImage != nil {
-                        Button {
-                            Task { await identify() }
-                        } label: {
-                            if isLoading {
-                                ProgressView()
-                                    .frame(maxWidth: .infinity)
-                            } else {
-                                Text("Identificar ingrediente")
-                                    .frame(maxWidth: .infinity)
-                            }
+                        if let topPrediction = predictions.first {
+                            resultCard(topPrediction)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.green)
-                        .disabled(isLoading)
-                        .padding(.horizontal)
+
+                        Spacer(minLength: 20)
                     }
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .foregroundColor(.red)
-                            .padding(.horizontal)
-                    }
-
-                    if let topPrediction = predictions.first {
-                        VStack(spacing: 8) {
-                            Text("Detetei:")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-
-                            Text(topPrediction.ingredient.capitalized)
-                                .font(.system(size: 34, weight: .bold))
-
-                            Text("\(Int(topPrediction.confidence * 100))% de confiança")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
-                        .background(Color(.secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .padding(.horizontal)
-                    }
+                    .padding(.top, 12)
                 }
-                .padding(.vertical)
             }
-            .navigationTitle("Scan Ingrediente")
+            .navigationTitle("Identificar Ingrediente")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.light, for: .navigationBar)
             .sheet(isPresented: $showCamera) {
                 ImagePicker(selectedImage: $selectedImage, sourceType: .camera)
                     .ignoresSafeArea()
@@ -109,6 +61,129 @@ struct IngredientScanView: View {
                 ImagePicker(selectedImage: $selectedImage, sourceType: .photoLibrary)
                     .ignoresSafeArea()
             }
+        }
+    }
+
+    // MARK: - Preview da imagem
+    private var imagePreview: some View {
+        Group {
+            if let image = selectedImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 280)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            } else {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Color.culinaryCard)
+                    .frame(height: 280)
+                    .overlay(
+                        VStack(spacing: 10) {
+                            Image(systemName: "leaf")
+                                .font(.system(size: 40, weight: .light))
+                                .foregroundColor(.culinarySecondaryAccent)
+                            Text("Tira uma foto do ingrediente")
+                                .font(.subheadline)
+                                .foregroundColor(.culinaryTextSecondary)
+                        }
+                    )
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    // MARK: - Botões de captura
+    private var captureButtons: some View {
+        HStack(spacing: 12) {
+            Button {
+                showCamera = true
+            } label: {
+                Label("Câmara", systemImage: "camera")
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+            }
+            .background(Color.culinaryAccent)
+            .foregroundColor(.white)
+            .clipShape(Capsule())
+
+            Button {
+                showPhotoLibrary = true
+            } label: {
+                Label("Galeria", systemImage: "photo")
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+            }
+            .background(Color.culinaryCard)
+            .foregroundColor(.culinaryAccent)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(Color.culinaryAccent.opacity(0.3), lineWidth: 1)
+            )
+        }
+        .padding(.horizontal)
+    }
+
+    // MARK: - Botão identificar
+    private var identifyButton: some View {
+        Button {
+            Task { await identify() }
+        } label: {
+            Group {
+                if isLoading {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    Text("Identificar")
+                        .font(.headline)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+        }
+        .background(Color.culinarySecondaryAccent)
+        .foregroundColor(.white)
+        .clipShape(Capsule())
+        .disabled(isLoading)
+        .padding(.horizontal)
+    }
+
+    // MARK: - Card de resultado
+    private func resultCard(_ prediction: IngredientPrediction) -> some View {
+        VStack(spacing: 6) {
+            Text("DETETEI")
+                .font(.caption2.weight(.semibold))
+                .tracking(1.5)
+                .foregroundColor(.culinaryTextSecondary)
+
+            Text(prediction.ingredient.capitalized)
+                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                .foregroundColor(.culinaryTextPrimary)
+
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(confidenceColor(prediction.confidence))
+                    .frame(width: 8, height: 8)
+                Text("\(Int(prediction.confidence * 100))% de confiança")
+                    .font(.footnote)
+                    .foregroundColor(.culinaryTextSecondary)
+            }
+            .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .background(Color.culinaryCard)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal)
+    }
+
+    private func confidenceColor(_ confidence: Double) -> Color {
+        switch confidence {
+        case 0.7...: return .culinarySecondaryAccent
+        case 0.4..<0.7: return .orange
+        default: return .red
         }
     }
 

@@ -9,8 +9,8 @@ struct RecipeCardView: View {
 
     private var coverageColor: Color {
         switch recipe.coverage {
-        case 0.8...: return .green
-        case 0.5..<0.8: return .orange
+        case 0.8...: return .culinarySecondaryAccent
+        case 0.5..<0.8: return .culinaryAccent
         default: return .red
         }
     }
@@ -26,28 +26,34 @@ struct RecipeCardView: View {
                             .aspectRatio(contentMode: .fill)
                     case .failure:
                         Rectangle()
-                            .fill(Color(.tertiarySystemFill))
-                            .overlay(Image(systemName: "photo").foregroundColor(.secondary))
+                            .fill(Color.culinaryBackground)
+                            .overlay(
+                                Image(systemName: "photo")
+                                    .foregroundColor(.culinaryTextSecondary)
+                            )
                     case .empty:
                         Rectangle()
-                            .fill(Color(.tertiarySystemFill))
+                            .fill(Color.culinaryBackground)
                             .overlay(ProgressView())
                     @unknown default:
                         EmptyView()
                     }
                 }
                 .frame(height: 140)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+
             HStack(alignment: .top) {
                 Text(recipe.name.capitalized)
-                    .font(.headline)
+                    .font(.system(.headline, design: .rounded))
+                    .foregroundColor(.culinaryTextPrimary)
                     .lineLimit(2)
 
                 Spacer()
 
                 Text("\(coveragePercent)%")
-                    .font(.subheadline.bold())
+                    .font(.caption.weight(.semibold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -60,23 +66,22 @@ struct RecipeCardView: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.culinarySecondaryAccent)
                     .font(.caption)
                 Text("\(recipe.matches) ingrediente(s) que já tens")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.culinaryTextSecondary)
             }
 
             if !recipe.ingredientsList.isEmpty {
                 Text(recipe.ingredientsList.joined(separator: ", "))
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.culinaryTextSecondary)
                     .lineLimit(2)
             }
         }
         .padding()
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .background(Color.culinaryCard)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
-    
