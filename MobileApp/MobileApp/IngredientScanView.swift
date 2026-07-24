@@ -1,32 +1,26 @@
 import SwiftUI
 
-// MARK: - Paleta de cores do tema
-extension Color {
-    static let culinaryBackground = Color(red: 0.98, green: 0.97, blue: 0.94)
-    static let culinaryAccent = Color(red: 0.80, green: 0.42, blue: 0.25)      // terracota
-    static let culinarySecondaryAccent = Color(red: 0.42, green: 0.53, blue: 0.38) // sálvia
-    static let culinaryCard = Color.white
-    static let culinaryTextSecondary = Color(red: 0.55, green: 0.52, blue: 0.48)
-    static let culinaryTextPrimary = Color(red: 0.15, green: 0.13, blue: 0.11)
-}
-
 struct IngredientScanView: View {
+    @Bindable var store: IngredientStore
+    @Binding var selectedTab: Int
+
     @State private var selectedImage: UIImage?
     @State private var showCamera = false
     @State private var showPhotoLibrary = false
     @State private var predictions: [IngredientPrediction] = []
+    @State private var selectedPrediction: IngredientPrediction?
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var showAddedConfirmation = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 Color.culinaryBackground.ignoresSafeArea()
 
                 ScrollView {
                     VStack(spacing: 28) {
                         imagePreview
-
                         captureButtons
 
                         if selectedImage != nil {
@@ -41,8 +35,8 @@ struct IngredientScanView: View {
                                 .padding(.horizontal)
                         }
 
-                        if let topPrediction = predictions.first {
-                            resultCard(topPrediction)
+                        if !predictions.isEmpty {
+                            resultsSection
                         }
 
                         Spacer(minLength: 20)
@@ -50,7 +44,7 @@ struct IngredientScanView: View {
                     .padding(.top, 12)
                 }
             }
-            .navigationTitle("Identificar Ingrediente")
+            .navigationTitle(String(localized: "scan.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
             .sheet(isPresented: $showCamera) {
@@ -61,10 +55,15 @@ struct IngredientScanView: View {
                 ImagePicker(selectedImage: $selectedImage, sourceType: .photoLibrary)
                     .ignoresSafeArea()
             }
+            .onChange(of: selectedImage) { _, _ in
+                predictions = []
+                selectedPrediction = nil
+                errorMessage = nil
+                showAddedConfirmation = false
+            }
         }
     }
 
-    // MARK: - Preview da imagem
     private var imagePreview: some View {
         Group {
             if let image = selectedImage {
@@ -78,28 +77,28 @@ struct IngredientScanView: View {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(Color.culinaryCard)
                     .frame(height: 280)
-                    .overlay(
+                    .overlay {
                         VStack(spacing: 10) {
                             Image(systemName: "leaf")
                                 .font(.system(size: 40, weight: .light))
                                 .foregroundColor(.culinarySecondaryAccent)
-                            Text("Tira uma foto do ingrediente")
+
+                            Text("scan.capture_hint")
                                 .font(.subheadline)
                                 .foregroundColor(.culinaryTextSecondary)
                         }
-                    )
+                    }
             }
         }
         .padding(.horizontal)
     }
 
-    // MARK: - Botões de captura
     private var captureButtons: some View {
         HStack(spacing: 12) {
             Button {
                 showCamera = true
             } label: {
-                Label("Câmara", systemImage: "camera")
+                Label(String(localized: "scan.camera"), systemImage: "camera")
                     .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -111,7 +110,7 @@ struct IngredientScanView: View {
             Button {
                 showPhotoLibrary = true
             } label: {
-                Label("Galeria", systemImage: "photo")
+                Label(String(localized: "scan.gallery"), systemImage: "photo")
                     .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -126,7 +125,6 @@ struct IngredientScanView: View {
         .padding(.horizontal)
     }
 
-    // MARK: - Botão identificar
     private var identifyButton: some View {
         Button {
             Task { await identify() }
@@ -136,7 +134,7 @@ struct IngredientScanView: View {
                     ProgressView()
                         .tint(.white)
                 } else {
-                    Text("Identificar")
+                    Text("scan.identify")
                         .font(.headline)
                 }
             }
@@ -150,25 +148,104 @@ struct IngredientScanView: View {
         .padding(.horizontal)
     }
 
-    // MARK: - Card de resultado
-    private func resultCard(_ prediction: IngredientPrediction) -> some View {
+    private var resultsSection: some View {
+        VStack(spacing: 16) {
+            if let selectedPrediction {
+                resultCard(selectedPrediction, isPrimary: true)
+            }
+
+            if predictions.count > 1 {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("scan.alternatives")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.culinaryTextSecondary)
+                        .padding(.horizontal)
+
+                    ForEach(predictions.dropFirst()) { prediction in
+                        PredictionRow(
+                            prediction: prediction,
+                            isSelected: selectedPrediction?.ingredient == prediction.ingredient
+                        ) {
+                            selectedPrediction = prediction
+                            showAddedConfirmation = false
+                        }
+                    }
+                }
+            }
+
+            if selectedPrediction != nil {
+                actionButtons
+            }
+        }
+    }
+
+    private var actionButtons: some View {
+        VStack(spacing: 12) {
+            if showAddedConfirmation {
+                Label(String(localized: "scan.added_confirmation"), systemImage: "checkmark.circle.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundColor(.culinarySecondaryAccent)
+            }
+
+            Button {
+                guard let selectedPrediction else { return }
+                store.addIngredient(selectedPrediction.ingredient)
+                showAddedConfirmation = true
+            } label: {
+                Text("scan.add_ingredient")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+            }
+            .background(Color.culinaryCard)
+            .foregroundColor(.culinaryAccent)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(Color.culinaryAccent.opacity(0.35), lineWidth: 1)
+            )
+
+            Button {
+                guard let selectedPrediction else { return }
+                store.addIngredient(selectedPrediction.ingredient)
+                store.requestRecipeSearch()
+                selectedTab = 0
+            } label: {
+                Text("scan.find_recipes")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+            }
+            .background(Color.culinaryAccent)
+            .foregroundColor(.white)
+            .clipShape(Capsule())
+        }
+        .padding(.horizontal)
+    }
+
+    private func resultCard(_ prediction: IngredientPrediction, isPrimary: Bool) -> some View {
         VStack(spacing: 6) {
-            Text("DETETEI")
+            Text("scan.detected_label")
                 .font(.caption2.weight(.semibold))
                 .tracking(1.5)
                 .foregroundColor(.culinaryTextSecondary)
 
             Text(prediction.ingredient.capitalized)
-                .font(.system(size: 32, weight: .semibold, design: .rounded))
+                .font(.system(size: isPrimary ? 32 : 24, weight: .semibold, design: .rounded))
                 .foregroundColor(.culinaryTextPrimary)
 
             HStack(spacing: 6) {
                 Circle()
                     .fill(confidenceColor(prediction.confidence))
                     .frame(width: 8, height: 8)
-                Text("\(Int(prediction.confidence * 100))% de confiança")
-                    .font(.footnote)
-                    .foregroundColor(.culinaryTextSecondary)
+
+                Text(
+                    String(
+                        format: String(localized: "scan.confidence"),
+                        Int(prediction.confidence * 100)
+                    )
+                )
+                .font(.footnote)
+                .foregroundColor(.culinaryTextSecondary)
             }
             .padding(.top, 2)
         }
@@ -177,6 +254,10 @@ struct IngredientScanView: View {
         .background(Color.culinaryCard)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal)
+        .onTapGesture {
+            selectedPrediction = prediction
+            showAddedConfirmation = false
+        }
     }
 
     private func confidenceColor(_ confidence: Double) -> Color {
@@ -188,23 +269,60 @@ struct IngredientScanView: View {
     }
 
     @MainActor
-    func identify() async {
+    private func identify() async {
         guard let image = selectedImage else { return }
 
         isLoading = true
         errorMessage = nil
         predictions = []
+        selectedPrediction = nil
+        showAddedConfirmation = false
 
         do {
-            predictions = try await identifyIngredient(from: image)
+            predictions = try await APIService.shared.identifyIngredient(from: image)
+            selectedPrediction = predictions.first
         } catch {
-            errorMessage = "Não foi possível identificar o ingrediente. Verifica se o backend está a correr."
+            errorMessage = String(localized: "scan.error.connection")
         }
 
         isLoading = false
     }
 }
 
+private struct PredictionRow: View {
+    let prediction: IngredientPrediction
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack {
+                Text(prediction.ingredient.capitalized)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundColor(.culinaryTextPrimary)
+
+                Spacer()
+
+                Text("\(Int(prediction.confidence * 100))%")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.culinaryTextSecondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(isSelected ? Color.culinarySecondaryAccent.opacity(0.12) : Color.culinaryCard)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(
+                        isSelected ? Color.culinarySecondaryAccent : Color.clear,
+                        lineWidth: 1.5
+                    )
+            )
+        }
+        .padding(.horizontal)
+    }
+}
+
 #Preview {
-    IngredientScanView()
+    IngredientScanView(store: IngredientStore(), selectedTab: .constant(1))
 }

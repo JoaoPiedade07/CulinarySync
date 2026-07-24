@@ -1,18 +1,22 @@
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    var body: some View {
-        TabView {
-            HomeView()
-                .tabItem {
-                    Label("Home", systemImage: "house.fill")
-                }
+    @State private var store = IngredientStore()
+    @State private var selectedTab = 0
 
-            IngredientScanView()
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            HomeView(store: store)
                 .tabItem {
-                    Label("Scan", systemImage: "camera.viewfinder")
+                    Label(String(localized: "tab.home"), systemImage: "house.fill")
                 }
+                .tag(0)
+
+            IngredientScanView(store: store, selectedTab: $selectedTab)
+                .tabItem {
+                    Label(String(localized: "tab.scan"), systemImage: "camera.viewfinder")
+                }
+                .tag(1)
         }
         .tint(.culinaryAccent)
         .toolbarBackground(Color.culinaryCard, for: .tabBar)

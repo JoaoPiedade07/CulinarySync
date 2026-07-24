@@ -25,16 +25,10 @@ struct RecipeCardView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fill)
                     case .failure:
-                        Rectangle()
-                            .fill(Color.culinaryBackground)
-                            .overlay(
-                                Image(systemName: "photo")
-                                    .foregroundColor(.culinaryTextSecondary)
-                            )
+                        placeholderImage
                     case .empty:
-                        Rectangle()
-                            .fill(Color.culinaryBackground)
-                            .overlay(ProgressView())
+                        placeholderImage
+                            .overlay { ProgressView() }
                     @unknown default:
                         EmptyView()
                     }
@@ -59,6 +53,12 @@ struct RecipeCardView: View {
                     .padding(.vertical, 4)
                     .background(coverageColor)
                     .clipShape(Capsule())
+                    .accessibilityLabel(
+                        String(
+                            format: String(localized: "recipe.coverage"),
+                            coveragePercent
+                        )
+                    )
             }
 
             ProgressView(value: recipe.coverage)
@@ -68,9 +68,15 @@ struct RecipeCardView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundColor(.culinarySecondaryAccent)
                     .font(.caption)
-                Text("\(recipe.matches) ingrediente(s) que já tens")
-                    .font(.caption)
-                    .foregroundColor(.culinaryTextSecondary)
+
+                Text(
+                    String(
+                        format: String(localized: "recipe.matches"),
+                        recipe.matches
+                    )
+                )
+                .font(.caption)
+                .foregroundColor(.culinaryTextSecondary)
             }
 
             if !recipe.ingredientsList.isEmpty {
@@ -83,5 +89,14 @@ struct RecipeCardView: View {
         .padding()
         .background(Color.culinaryCard)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var placeholderImage: some View {
+        Rectangle()
+            .fill(Color.culinaryBackground)
+            .overlay {
+                Image(systemName: "photo")
+                    .foregroundColor(.culinaryTextSecondary)
+            }
     }
 }

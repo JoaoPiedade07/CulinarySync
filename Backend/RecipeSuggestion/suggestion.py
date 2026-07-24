@@ -1,10 +1,38 @@
 import ast
+import os
+import re
+from pathlib import Path
 
 import pandas as pd
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_RECIPES_PATH = SCRIPT_DIR.parent / "data" / "RAW_recipes.csv"
 
-def load_recipes(path="data/RAW_recipes.csv"):
-    """Carrega o RAW_recipes.csv e converte a coluna 'ingredients' de string para lista."""
+# Expand user input so alternate names still match recipe text.
+INGREDIENT_SYNONYMS: dict[str, list[str]] = {
+    "bell pepper": ["bell pepper", "capsicum", "sweet pepper"],
+    "capsicum": ["bell pepper", "capsicum", "sweet pepper"],
+    "chilli pepper": ["chilli pepper", "chile pepper", "jalapeno", "jalepeno"],
+    "jalepeno": ["jalapeno", "jalepeno", "chilli pepper"],
+    "eggplant": ["eggplant", "aubergine"],
+    "cilantro": ["cilantro", "coriander"],
+    "corn": ["corn", "sweetcorn", "sweet corn"],
+    "sweetcorn": ["corn", "sweetcorn", "sweet corn"],
+    "radish": ["radish", "raddish"],
+    "raddish": ["radish", "raddish"],
+    "soy beans": ["soy beans", "soybean", "soy"],
+    "sweetpotato": ["sweetpotato", "sweet potato"],
+    "sweet potato": ["sweetpotato", "sweet potato"],
+}
+
+TOKEN_PATTERN = re.compile(r"[a-z]+")
+
+
+def load_recipes(path: str | Path | None = None) -> pd.DataFrame:
+    """Load RAW_recipes.csv and parse the ingredients column into a list."""
+    if path is None:
+        path = DEFAULT_RECIPES_PATH
+
     df = pd.read_csv(path)
     df["name"] = df["name"].str.replace(r"\s+", " ", regex=True).str.strip()
     df["ingredients_list"] = df["ingredients"].apply(
@@ -13,68 +41,132 @@ def load_recipes(path="data/RAW_recipes.csv"):
     return df
 
 
-def parse_user_ingredients(user_input):
-    """Converte o input do utilizador (texto separado por vírgulas) numa lista limpa."""
+def parse_user_ingredients(user_input: str) -> list[str]:
+    """Convert comma-separated user input into a normalized ingredient list."""
     return [i.strip().lower() for i in user_input.split(",") if i.strip()]
 
 
-def match_score(user_ingredients, recipe_ingredients):
+def _normalize(text: str) -> str:
+    return text.strip().lower()
+
+
+def _tokenize(text: str) -> set[str]:
+    return set(TOKEN_PATTERN.findall(_normalize(text)))
+
+
+def _expand_user_ingredient(user_ingredient: str) -> list[str]:
+    normalized = _normalize(user_ingredient)
+    aliases = INGREDIENT_SYNONYMS.get(normalized, [normalized])
+    return list(dict.fromkeys(aliases))
+
+
+def _ingredients_match(user_ingredient: str, recipe_ingredient: str) -> bool:
+    user_aliases = _expand_user_ingredient(user_ingredient)
+    recipe_normalized = _normalize(recipe_ingredient)
+    recipe_tokens = _tokenize(recipe_ingredient)
+
+    for alias in user_aliases:
+        alias_normalized = _normalize(alias)
+        if alias_normalized == recipe_normalized:
+            return True
+
+        alias_tokens = _tokenize(alias)
+        if alias_tokens and alias_tokens.issubset(recipe_tokens):
+            return True
+
+        if len(alias_tokens) == 1:
+            token = next(iter(alias_tokens))
+            if len(token) >= 3 and token in recipe_tokens:
+                return True
+
+    return False
+
+
+def match_score(user_ingredients: list[str], recipe_ingredients: list[str]) -> tuple[int, float, float]:
     """
-    Conta quantos ingredientes do utilizador aparecem na receita
-    (correspondência parcial: 'chicken' encontra 'chicken broth').
-    Devolve (num_matches, percentagem_da_receita_coberta).
+    Score how well user ingredients match a recipe.
+
+    Returns:
+        matches: number of user ingredients found in the recipe
+        coverage: share of recipe ingredients covered by the user list
+        score: composite ranking score used for sorting
     """
-    recipe_ingredients_lower = [ri.lower() for ri in recipe_ingredients]
-    user_ingredients_lower = [ui.lower() for ui in user_ingredients]
+    if not recipe_ingredients:
+        return 0, 0.0, 0.0
 
-    matches = 0
-    for user_ing in user_ingredients_lower:
-        if any(user_ing in ri for ri in recipe_ingredients_lower):
-            matches += 1
+    matched_recipe_indices: set[int] = set()
+    user_matches = 0
 
-    if not recipe_ingredients_lower:
-        return 0, 0.0
+    for user_ing in user_ingredients:
+        for index, recipe_ing in enumerate(recipe_ingredients):
+            if _ingredients_match(user_ing, recipe_ing):
+                user_matches += 1
+                matched_recipe_indices.add(index)
+                break
 
-    coverage = matches / len(
-        recipe_ingredients_lower
-    )  # % da receita que o utilizador cobre
-    return matches, coverage
+    recipe_count = len(recipe_ingredients)
+    user_count = len(user_ingredients)
+
+    coverage = len(matched_recipe_indices) / recipe_count
+    user_utilization = user_matches / user_count if user_count else 0.0
+    missing_ratio = (recipe_count - len(matched_recipe_indices)) / recipe_count
+    match_bonus = min(user_matches / 5, 1.0)
+
+    score = (
+        (0.45 * coverage)
+        + (0.35 * user_utilization)
+        + (0.20 * match_bonus)
+        - (0.15 * missing_ratio)
+    )
+
+    return user_matches, coverage, score
 
 
-def recommend_recipes(df, user_ingredients, top_n=10, min_matches=1):
-    """Ordena as receitas por nº de ingredientes correspondentes e % de cobertura."""
+def recommend_recipes(
+    df: pd.DataFrame,
+    user_ingredients: list[str],
+    top_n: int = 10,
+    min_matches: int = 1,
+) -> pd.DataFrame:
+    """Rank recipes by composite match score."""
     scores = df["ingredients_list"].apply(
-        lambda ings: match_score(user_ingredients, ings)
+        lambda ingredients: match_score(user_ingredients, ingredients)
     )
-    df = df.copy()
-    df["matches"] = scores.apply(lambda s: s[0])
-    df["coverage"] = scores.apply(lambda s: s[1])
 
-    result = df[df["matches"] >= min_matches].sort_values(
-        by=["coverage", "matches"], ascending=False
+    result = df.copy()
+    result["matches"] = scores.apply(lambda item: item[0])
+    result["coverage"] = scores.apply(lambda item: item[1])
+    result["score"] = scores.apply(lambda item: item[2])
+
+    filtered = result[result["matches"] >= min_matches].sort_values(
+        by=["score", "coverage", "matches"],
+        ascending=False,
     )
-    return result[["id", "name", "matches", "coverage", "ingredients_list"]].head(top_n)
+
+    return filtered[
+        ["id", "name", "matches", "coverage", "score", "ingredients_list"]
+    ].head(top_n)
 
 
-def recipe_suggestion():
+def recipe_suggestion() -> None:
     df = load_recipes()
 
-    user_input = input("Que ingredientes tens disponíveis? (separados por vírgula): ")
+    user_input = input("Which ingredients do you have? (comma-separated): ")
     user_ingredients = parse_user_ingredients(user_input)
 
     if not user_ingredients:
-        print("Não introduziste nenhum ingrediente.")
+        print("No ingredients were provided.")
         return
 
     recommendations = recommend_recipes(df, user_ingredients)
 
     if recommendations.empty:
-        print("Não encontrei nenhuma receita com esses ingredientes.")
+        print("No recipes matched those ingredients.")
         return
 
-    print(f"\nTop {len(recommendations)} receitas recomendadas:\n")
+    print(f"\nTop {len(recommendations)} recommended recipes:\n")
     for _, row in recommendations.iterrows():
         pct = row["coverage"] * 100
         print(
-            f"- {row['name']}  |  {row['matches']} ingrediente(s) tuas encontrados  |  {pct:.0f}% dos ingredientes da receita"
+            f"- {row['name']}  |  {row['matches']} matched ingredient(s)  |  {pct:.0f}% recipe coverage"
         )

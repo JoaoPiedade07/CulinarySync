@@ -87,13 +87,11 @@ def train():
             torch.save(model.state_dict(), "best_ingredient_model.pt")
             print(f"  → Novo melhor modelo guardado (accuracy: {val_accuracy:.2%})")
 
-    scheduler.step()
+        scheduler.step()
 
     print(f"\nTreino concluído. Melhor accuracy de validação: {best_val_accuracy:.2%}")
 
-
-    # Carrega o melhor modelo guardado (não o último, que pode ter piorado)
-    model.load_state_dict(torch.load("best_ingredient_model.pt"))
+    model.load_state_dict(torch.load("best_ingredient_model.pt", weights_only=True))
     test_accuracy = evaluate_test(model, test_loader, device)
     print(f"Accuracy no conjunto de teste: {test_accuracy:.2%}")
 

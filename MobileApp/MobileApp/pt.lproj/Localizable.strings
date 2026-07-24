@@ -1,0 +1,34 @@
+/* Home */
+"home.title" = "O que vais cozinhar?";
+"home.search_placeholder" = "ex: cebola, alho, limão";
+"home.search_button" = "Procurar receitas";
+"home.empty_title" = "Escreve os ingredientes que tens e descobre o que podes cozinhar";
+"home.ingredients_label" = "Os teus ingredientes";
+"home.error.connection" = "Não foi possível ligar à API. Verifica se o backend está a correr.";
+
+/* Scan */
+"scan.title" = "Identificar ingrediente";
+"scan.capture_hint" = "Tira uma foto do ingrediente";
+"scan.camera" = "Câmara";
+"scan.gallery" = "Galeria";
+"scan.identify" = "Identificar";
+"scan.detected_label" = "DETETEI";
+"scan.confidence" = "%lld%% de confiança";
+"scan.alternatives" = "Outras hipóteses";
+"scan.add_ingredient" = "Adicionar à lista";
+"scan.find_recipes" = "Procurar receitas";
+"scan.added_confirmation" = "Adicionado à tua lista de ingredientes";
+"scan.error.connection" = "Não foi possível identificar o ingrediente. Verifica se o backend está a correr.";
+
+/* Recipe card */
+"recipe.matches" = "%lld ingrediente(s) correspondente(s)";
+"recipe.coverage" = "%lld%% de cobertura";
+
+/* Tabs */
+"tab.home" = "Início";
+"tab.scan" = "Scan";
+
+/* Errors */
+"error.invalid_url" = "O URL da API é inválido.";
+"error.invalid_response" = "O servidor devolveu uma resposta inesperada.";
+"error.server_status" = "Erro do servidor (estado %lld).";

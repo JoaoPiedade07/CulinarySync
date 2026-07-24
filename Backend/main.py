@@ -9,7 +9,7 @@ import os
 
 from RecipeSuggestion.suggestion import load_recipes, recommend_recipes
 from RecipeSuggestion.image_service import get_recipe_image
-from RecipeSuggestion.interference import IngredientClassifier
+from RecipeSuggestion.inference import IngredientClassifier
 import asyncio
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))

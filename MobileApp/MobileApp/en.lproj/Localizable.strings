@@ -1,0 +1,34 @@
+/* Home */
+"home.title" = "What are you cooking?";
+"home.search_placeholder" = "e.g. onion, garlic, lemon";
+"home.search_button" = "Find recipes";
+"home.empty_title" = "Enter the ingredients you have and discover what you can cook";
+"home.ingredients_label" = "Your ingredients";
+"home.error.connection" = "Could not reach the API. Make sure the backend is running.";
+
+/* Scan */
+"scan.title" = "Identify ingredient";
+"scan.capture_hint" = "Take a photo of an ingredient";
+"scan.camera" = "Camera";
+"scan.gallery" = "Gallery";
+"scan.identify" = "Identify";
+"scan.detected_label" = "DETECTED";
+"scan.confidence" = "%lld%% confidence";
+"scan.alternatives" = "Other matches";
+"scan.add_ingredient" = "Add to list";
+"scan.find_recipes" = "Find recipes";
+"scan.added_confirmation" = "Added to your ingredient list";
+"scan.error.connection" = "Could not identify the ingredient. Make sure the backend is running.";
+
+/* Recipe card */
+"recipe.matches" = "%lld ingredient(s) matched";
+"recipe.coverage" = "%lld%% coverage";
+
+/* Tabs */
+"tab.home" = "Home";
+"tab.scan" = "Scan";
+
+/* Errors */
+"error.invalid_url" = "The API URL is invalid.";
+"error.invalid_response" = "The server returned an unexpected response.";
+"error.server_status" = "Server error (status %lld).";

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @Bindable var store: IngredientStore
 
     @State private var ingredientsText: String = ""
     @State private var recipes: [Recipe] = []
@@ -8,13 +9,13 @@ struct HomeView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ZStack {
                 Color.culinaryBackground.ignoresSafeArea()
 
                 VStack(spacing: 20) {
                     searchField
-
+                    ingredientChips
                     searchButton
 
                     if let errorMessage {
@@ -33,23 +34,41 @@ struct HomeView: View {
                 }
                 .padding(.top, 12)
             }
-            .navigationTitle("O que vais cozinhar?").foregroundColor(.culinaryTextSecondary)
+            .navigationTitle(String(localized: "home.title"))
+            .foregroundColor(.culinaryTextSecondary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
+            .onAppear {
+                syncFromStore()
+                if store.shouldSearchOnAppear {
+                    store.shouldSearchOnAppear = false
+                    Task { await search() }
+                }
+            }
+            .onChange(of: store.ingredients) { _, _ in
+                syncFromStore()
+            }
         }
     }
 
-    // MARK: - Campo de pesquisa
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "leaf")
                 .foregroundColor(.culinarySecondaryAccent)
 
-            TextField("", text: $ingredientsText, prompt: Text("ex: cebola, alho, limão").foregroundColor(.culinaryTextSecondary))
-                .font(.subheadline)
-                .foregroundColor(.culinaryTextPrimary)
-                .submitLabel(.search)
-                .onSubmit { Task { await search() } }
+            TextField(
+                String(localized: "home.search_placeholder"),
+                text: $ingredientsText,
+                prompt: Text("home.search_placeholder")
+                    .foregroundColor(.culinaryTextSecondary)
+            )
+            .font(.subheadline)
+            .foregroundColor(.culinaryTextPrimary)
+            .submitLabel(.search)
+            .onSubmit { Task { await search() } }
+            .onChange(of: ingredientsText) { _, newValue in
+                store.setIngredients(from: newValue)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
@@ -58,7 +77,30 @@ struct HomeView: View {
         .padding(.horizontal)
     }
 
-    // MARK: - Botão de pesquisa
+    @ViewBuilder
+    private var ingredientChips: some View {
+        if !store.ingredients.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("home.ingredients_label")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.culinaryTextSecondary)
+                    .padding(.horizontal)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(store.ingredients, id: \.self) { ingredient in
+                            IngredientChip(name: ingredient) {
+                                store.removeIngredient(ingredient)
+                                ingredientsText = store.ingredientsText
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+            }
+        }
+    }
+
     private var searchButton: some View {
         Button {
             Task { await search() }
@@ -68,7 +110,7 @@ struct HomeView: View {
                     ProgressView()
                         .tint(.white)
                 } else {
-                    Text("Procurar receitas")
+                    Text("home.search_button")
                         .font(.headline)
                 }
             }
@@ -82,56 +124,89 @@ struct HomeView: View {
         .padding(.horizontal)
     }
 
-    // MARK: - Estado vazio (antes da primeira pesquisa)
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: "fork.knife")
                 .font(.system(size: 40, weight: .light))
                 .foregroundColor(.culinarySecondaryAccent)
-            Text("Escreve os ingredientes que tens\ne descobre o que podes cozinhar")
+
+            Text("home.empty_title")
                 .font(.subheadline)
                 .foregroundColor(.culinaryTextSecondary)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 60)
     }
 
-    // MARK: - Lista de receitas
     private var recipeList: some View {
         ScrollView {
             LazyVStack(spacing: 12) {
-                ForEach(recipes, id: \.id) { recipe in
+                ForEach(recipes) { recipe in
                     RecipeCardView(recipe: recipe)
                         .padding(.horizontal)
                 }
             }
             .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+    }
+
+    private func syncFromStore() {
+        let storeText = store.ingredientsText
+        if ingredientsText != storeText {
+            ingredientsText = storeText
         }
     }
 
     @MainActor
-    func search() async {
-        let ingredients = ingredientsText
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+    private func search() async {
+        store.setIngredients(from: ingredientsText)
 
-        guard !ingredients.isEmpty else { return }
+        guard !store.ingredients.isEmpty else { return }
 
         isLoading = true
         errorMessage = nil
 
         do {
-            recipes = try await fetchRecommendations(ingredients: ingredients)
+            recipes = try await APIService.shared.fetchRecommendations(
+                ingredients: store.ingredients
+            )
         } catch {
-            errorMessage = "Não foi possível ligar à API. Verifica se o backend está a correr."
+            errorMessage = String(localized: "home.error.connection")
         }
 
         isLoading = false
     }
 }
 
+private struct IngredientChip: View {
+    let name: String
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(name.capitalized)
+                .font(.caption.weight(.medium))
+
+            Button(action: onRemove) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.caption)
+            }
+        }
+        .foregroundColor(.culinaryTextPrimary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.culinaryCard)
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .stroke(Color.culinarySecondaryAccent.opacity(0.25), lineWidth: 1)
+        )
+    }
+}
+
 #Preview {
-    HomeView()
+    HomeView(store: IngredientStore())
 }
