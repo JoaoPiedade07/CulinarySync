@@ -35,8 +35,12 @@ def load_recipes(path: str | Path | None = None) -> pd.DataFrame:
 
     df = pd.read_csv(path)
     df["name"] = df["name"].str.replace(r"\s+", " ", regex=True).str.strip()
+    df["description"] = df["description"].fillna("").str.strip()
     df["ingredients_list"] = df["ingredients"].apply(
         lambda x: [i.strip().strip("'\"") for i in ast.literal_eval(x)]
+    )
+    df["steps_list"] = df["steps"].apply(
+        lambda x: [step.strip() for step in ast.literal_eval(x) if step.strip()]
     )
     return df
 
@@ -122,6 +126,23 @@ def match_score(user_ingredients: list[str], recipe_ingredients: list[str]) -> t
     return user_matches, coverage, score
 
 
+def classify_recipe_ingredients(
+    user_ingredients: list[str],
+    recipe_ingredients: list[str],
+) -> tuple[list[str], list[str]]:
+    """Split recipe ingredients into matched and missing groups."""
+    matched: list[str] = []
+    missing: list[str] = []
+
+    for recipe_ing in recipe_ingredients:
+        if any(_ingredients_match(user_ing, recipe_ing) for user_ing in user_ingredients):
+            matched.append(recipe_ing)
+        else:
+            missing.append(recipe_ing)
+
+    return matched, missing
+
+
 def recommend_recipes(
     df: pd.DataFrame,
     user_ingredients: list[str],
@@ -138,13 +159,33 @@ def recommend_recipes(
     result["coverage"] = scores.apply(lambda item: item[1])
     result["score"] = scores.apply(lambda item: item[2])
 
+    ingredient_groups = result["ingredients_list"].apply(
+        lambda ingredients: classify_recipe_ingredients(user_ingredients, ingredients)
+    )
+    result["matched_ingredients"] = ingredient_groups.apply(lambda item: item[0])
+    result["missing_ingredients"] = ingredient_groups.apply(lambda item: item[1])
+
     filtered = result[result["matches"] >= min_matches].sort_values(
         by=["score", "coverage", "matches"],
         ascending=False,
     )
 
     return filtered[
-        ["id", "name", "matches", "coverage", "score", "ingredients_list"]
+        [
+            "id",
+            "name",
+            "minutes",
+            "description",
+            "n_ingredients",
+            "n_steps",
+            "matches",
+            "coverage",
+            "score",
+            "ingredients_list",
+            "matched_ingredients",
+            "missing_ingredients",
+            "steps_list",
+        ]
     ].head(top_n)
 
 

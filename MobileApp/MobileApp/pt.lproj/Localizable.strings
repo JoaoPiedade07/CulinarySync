@@ -24,6 +24,15 @@
 "recipe.matches" = "%lld ingrediente(s) correspondente(s)";
 "recipe.coverage" = "%lld%% de cobertura";
 
+/* Recipe detail */
+"recipe.detail.about" = "Sobre";
+"recipe.detail.ingredients" = "Ingredientes";
+"recipe.detail.steps" = "Instruções";
+"recipe.detail.minutes" = "%lld min";
+"recipe.detail.step_count" = "%lld passos";
+"recipe.detail.you_have" = "Já tens";
+"recipe.detail.you_need" = "Ainda precisas";
+
 /* Tabs */
 "tab.home" = "Início";
 "tab.scan" = "Scan";

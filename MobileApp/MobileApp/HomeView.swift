@@ -48,6 +48,9 @@ struct HomeView: View {
             .onChange(of: store.ingredients) { _, _ in
                 syncFromStore()
             }
+            .navigationDestination(for: Recipe.self) { recipe in
+                RecipeDetailView(recipe: recipe)
+            }
         }
     }
 
@@ -144,8 +147,11 @@ struct HomeView: View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 ForEach(recipes) { recipe in
-                    RecipeCardView(recipe: recipe)
-                        .padding(.horizontal)
+                    NavigationLink(value: recipe) {
+                        RecipeCardView(recipe: recipe)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal)
                 }
             }
             .padding(.top, 4)

@@ -85,6 +85,13 @@ struct RecipeCardView: View {
                     .foregroundColor(.culinaryTextSecondary)
                     .lineLimit(2)
             }
+
+            HStack {
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.culinaryTextSecondary)
+            }
         }
         .padding()
         .background(Color.culinaryCard)

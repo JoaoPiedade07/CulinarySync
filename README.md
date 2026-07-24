@@ -2,20 +2,37 @@
 
 CulinarySync is a mobile-first culinary assistant that helps users decide what to cook with the ingredients they already have. The system combines a recipe recommendation engine with a computer vision pipeline for ingredient identification, delivered through a native iOS client backed by a Python API.
 
-The project is split into two main components: a **FastAPI backend** that handles recipe matching, image classification, and optional image enrichment, and a **SwiftUI iOS app** that provides the user interface for searching recipes and scanning ingredients.
+The project is split into two main components: a **FastAPI backend** that handles recipe matching, image classification, and optional image enrichment, and a **SwiftUI iOS app** that provides the user interface for searching recipes, scanning ingredients, and viewing full recipe details.
+
+---
+
+## Screenshots
+
+| Home | Scan | Recipe detail |
+|:--:|:--:|:--:|
+| <img src="docs/screenshots/home.png" alt="Home screen with ingredient search and recipe results" width="240" /> | <img src="docs/screenshots/scan.png" alt="Scan screen identifying a banana from a photo" width="240" /> | <img src="docs/screenshots/recipe-detail.png" alt="Recipe detail with ingredients and step-by-step instructions" width="240" /> |
+| Search by ingredients and browse ranked recipes | Identify ingredients from camera or gallery | View description, matched ingredients, and instructions |
 
 ---
 
 ## Features
 
 ### Recipe Recommendations
-Enter a comma-separated list of ingredients and receive ranked recipe suggestions. Results are scored by the number of matching ingredients and the percentage of each recipe's ingredient list that you can cover. Recipe cards include match statistics, ingredient previews, and optional cover images fetched from Unsplash.
+Enter a comma-separated list of ingredients and receive ranked recipe suggestions. Results are ranked using a composite score based on ingredient coverage, user input utilization, and missing-ingredient penalties. Recipe cards show match statistics, ingredient previews, and optional cover images fetched from Unsplash.
+
+Tap any recipe card to open a detail screen with the full description, preparation time, step-by-step instructions, and a breakdown of ingredients you already have versus those you still need.
 
 ### Ingredient Identification
-Capture or upload a photo of a fruit or vegetable and receive the top predicted ingredient labels with confidence scores. The classifier supports 36 ingredient categories, including apple, tomato, onion, garlic, potato, and others.
+Capture or upload a photo of a fruit or vegetable and receive the top three predicted ingredient labels with confidence scores. Select a prediction, add it to your ingredient list, or jump directly to recipe search. The classifier supports 36 ingredient categories, including apple, tomato, onion, garlic, potato, and others.
+
+### Scan-to-Search Workflow
+The Scan and Home tabs share a common ingredient list. Ingredients identified from photos can be added incrementally and used to trigger a recipe search without retyping.
 
 ### Label Correction (Data Collection)
 When the model misclassifies an ingredient, corrected images can be submitted through the API. These samples are stored locally for future model retraining.
+
+### Localization
+The iOS app supports English and Portuguese, adapting automatically to the device language.
 
 ---
 
@@ -27,14 +44,17 @@ When the model misclassifies an ingredient, corrected images can be submitted th
 │                     │                            │                          │
 │  • Home (recipes)   │                            │  • Recipe engine         │
 │  • Scan (camera)    │                            │  • Ingredient classifier │
-└─────────────────────┘                            │  • Image service         │
-                                                   └────────────┬─────────────┘
-                                                                │
-                                                   ┌────────────▼─────────────┐
-                                                   │  PyTorch (MobileNetV2)   │
-                                                   │  Recipe dataset (CSV)    │
-                                                   │  Training images         │
-                                                   └──────────────────────────┘
+│  • Recipe detail    │                            │  • Image service         │
+└─────────────────────┘                            └────────────┬─────────────┘
+         │                                                       │
+         │  IngredientStore (shared state)                       │
+         │  APIService (network layer)                           │
+         │                                                       │
+         └───────────────────────────────────────┌───────────────▼─────────────┐
+                                                 │  PyTorch (MobileNetV2)      │
+                                                 │  Recipe dataset (CSV)       │
+                                                 │  Training images            │
+                                                 └─────────────────────────────┘
 ```
 
 ### Backend
@@ -51,8 +71,10 @@ When the model misclassifies an ingredient, corrected images can be submitted th
 | Component | Technology | Purpose |
 |-----------|------------|---------|
 | UI framework | SwiftUI | Tab-based navigation and custom theme |
-| Networking | URLSession | JSON and multipart requests to the backend |
+| Networking | `APIService` (URLSession) | Centralized JSON and multipart API requests |
+| State | `IngredientStore` | Shared ingredient list across Home and Scan tabs |
 | Camera | UIImagePickerController | Photo capture and library selection |
+| Localization | `Localizable.strings` | English and Portuguese UI strings |
 
 ---
 
@@ -60,15 +82,20 @@ When the model misclassifies an ingredient, corrected images can be submitted th
 
 ```
 CulinarySync/
+├── docs/
+│   └── screenshots/                   # App screenshots for documentation
+│       ├── home.png
+│       ├── scan.png
+│       └── recipe-detail.png
 ├── Backend/
-│   ├── main.py                      # FastAPI application entry point
+│   ├── main.py                        # FastAPI application entry point
 │   ├── requirements.txt               # Python dependencies
 │   ├── data/                          # Dataset (not tracked in git)
 │   │   ├── RAW_recipes.csv            # Recipe dataset
 │   │   ├── images/                    # Training/validation/test splits
 │   │   └── user_correction/           # User-submitted label corrections
 │   └── RecipeSuggestion/
-│       ├── suggestion.py              # Recipe loading and matching logic
+│       ├── suggestion.py              # Recipe loading, matching, and ranking
 │       ├── inference.py               # Ingredient classification inference
 │       ├── model.py                   # MobileNetV2 model definition
 │       ├── dataset.py                 # DataLoader setup for training
@@ -80,11 +107,18 @@ CulinarySync/
     └── MobileApp/
         ├── MobileAppApp.swift         # App entry point
         ├── ContentView.swift          # Tab navigation
-        ├── HomeView.swift             # Recipe search screen
+        ├── HomeView.swift             # Recipe search and results list
         ├── IngredientScanView.swift   # Camera and identification screen
-        ├── Recipe.swift               # Models and API client
-        ├── IngredientPrediction.swift # Classification API client
+        ├── RecipeDetailView.swift     # Full recipe detail screen
         ├── RecipeCardView.swift       # Recipe result card component
+        ├── Recipe.swift               # Recipe data model
+        ├── IngredientPrediction.swift # Classification response model
+        ├── IngredientStore.swift      # Shared ingredient state
+        ├── APIService.swift           # Backend API client
+        ├── Theme.swift                # App color palette
+        ├── UIImagePickerController.swift
+        ├── en.lproj/Localizable.strings
+        ├── pt.lproj/Localizable.strings
         └── APIConfig.swift.example    # Backend URL configuration template
 ```
 
@@ -128,7 +162,7 @@ pip install -r requirements.txt
 
 Place the required data files in `Backend/data/`:
 
-- `RAW_recipes.csv` — recipe dataset with an `ingredients` column (Food.com format supported)
+- `RAW_recipes.csv` — recipe dataset with `ingredients`, `steps`, `description`, and `minutes` columns (Food.com format supported)
 - `images/train/`, `images/validation/`, `images/test/` — image folders organized by ingredient class (required only for training)
 
 Place the trained model weights at:
@@ -175,6 +209,16 @@ Open `MobileApp/MobileApp.xcodeproj` in Xcode, select a target device, and run t
 
 ---
 
+## App Workflow
+
+1. **Search by ingredients** — On the Home tab, enter ingredients manually or manage them via removable chips, then tap **Find recipes**.
+2. **Browse results** — Review ranked recipe cards with coverage and match statistics.
+3. **View recipe details** — Tap a card to see the description, preparation time, full ingredient breakdown, and numbered instructions.
+4. **Scan ingredients** — On the Scan tab, photograph an ingredient and review the top three predictions.
+5. **Add and search** — Add a detected ingredient to the shared list or tap **Find recipes** to jump back to Home and search automatically.
+
+---
+
 ## API Reference
 
 | Method | Endpoint | Description |
@@ -192,6 +236,25 @@ curl -X POST http://localhost:8000/recommend \
   -H "Content-Type: application/json" \
   -d '{"ingredients": ["onion", "garlic", "tomato"], "top_n": 5}'
 ```
+
+#### `/recommend` response fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | integer | Recipe identifier |
+| `name` | string | Recipe name |
+| `minutes` | integer | Estimated preparation time |
+| `description` | string | Recipe description |
+| `n_ingredients` | integer | Total number of ingredients |
+| `n_steps` | integer | Number of preparation steps |
+| `matches` | integer | User ingredients found in the recipe |
+| `coverage` | float | Share of recipe ingredients covered (0–1) |
+| `score` | float | Composite ranking score |
+| `ingredients_list` | string[] | Full ingredient list |
+| `matched_ingredients` | string[] | Ingredients the user already has |
+| `missing_ingredients` | string[] | Ingredients the user still needs |
+| `steps_list` | string[] | Step-by-step instructions |
+| `image_url` | string \| null | Optional Unsplash cover image URL |
 
 ### Example: Ingredient identification
 
@@ -231,10 +294,13 @@ apple, banana, beetroot, bell pepper, cabbage, capsicum, carrot, cauliflower, ch
 
 Recommendations are computed by comparing the user's ingredient list against each recipe in the dataset:
 
-1. **Partial matching** — a user ingredient matches if it appears as a substring in any recipe ingredient (e.g., `chicken` matches `chicken broth`).
-2. **Match count** — total number of user ingredients found in the recipe.
-3. **Coverage** — ratio of matched recipe ingredients to the total ingredients in the recipe.
-4. **Ranking** — recipes are sorted by coverage (descending), then by match count (descending).
+1. **Word-level matching** — a user ingredient matches a recipe ingredient when it appears as a whole word or token, reducing false positives (e.g., `pea` no longer matches `pear`).
+2. **Synonym expansion** — common aliases are treated as equivalent (e.g., `capsicum` and `bell pepper`, `corn` and `sweetcorn`).
+3. **Match count** — total number of user ingredients found in the recipe.
+4. **Coverage** — ratio of matched recipe ingredients to the total ingredients in the recipe.
+5. **Composite score** — weighted combination of coverage, user ingredient utilization, match bonus, and a penalty for missing ingredients.
+6. **Ranking** — recipes are sorted by composite score, then coverage, then match count.
+7. **Detail enrichment** — each result includes matched and missing ingredient lists plus full preparation steps for the detail screen.
 
 ---
 
