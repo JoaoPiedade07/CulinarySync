@@ -20,6 +20,7 @@ lettuce
 mango
 onion
 orange
+other
 paprika
 pear
 peas
